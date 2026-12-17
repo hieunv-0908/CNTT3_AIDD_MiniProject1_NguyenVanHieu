@@ -30,11 +30,62 @@ function handleBooks() {
   return { code: 0, lines: books.map(b => formatBookLine(b, loans)) };
 }
 
+function nextLoanCode(loans) {
+  const maxNum = loans.reduce((max, l) => {
+    const m = String(l.code).match(/^PM(\d+)$/i);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, 0);
+  return 'PM' + String(maxNum + 1).padStart(3, '0');
+}
+
+function handleBorrow(args) {
+  const rawBook = (args[0] || '').trim();
+  const rawReader = (args[1] || '').trim();
+  if (!rawBook || !rawReader) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>'] };
+  }
+  const books = readData('books');
+  const readers = readData('readers');
+  const loans = readData('loans');
+
+  const book = books.find(b => b.code === normalizeCode(rawBook));
+  if (!book) return { code: 1, errors: [`Không có sách ${rawBook}`] };
+
+  const reader = readers.find(r => r.code === normalizeCode(rawReader));
+  if (!reader) return { code: 1, errors: [`Không có bạn đọc ${rawReader}`] };
+
+  const currentDay = today();
+  const activeLoans = loans.filter(l => l.reader === reader.code && l.return_date === null);
+  if (activeLoans.some(l => l.due_date < currentDay)) {
+    return { code: 1, errors: [`${reader.code} có sách quá hạn, cần trả trước khi mượn`] };
+  }
+  if (activeLoans.length >= 3) {
+    return { code: 1, errors: [`${reader.code} đang mượn 3 cuốn, không mượn thêm được`] };
+  }
+  if (availableCopies(book, loans) <= 0) {
+    return { code: 1, errors: [`Sách ${book.code} đã hết bản`] };
+  }
+
+  const code = nextLoanCode(loans);
+  const dueDate = addDays(currentDay, 14);
+  loans.push({
+    code,
+    book: book.code,
+    reader: reader.code,
+    borrow_date: currentDay,
+    due_date: dueDate,
+    return_date: null,
+  });
+  writeData('loans', loans);
+  return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`] };
+}
+
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 function run(params) {
-  const [cmd] = params;
+  const [cmd, ...args] = params;
   if (cmd === 'books') return handleBooks();
+  if (cmd === 'borrow') return handleBorrow(args);
   return { code: 1, errors: USAGE };
 }
 
