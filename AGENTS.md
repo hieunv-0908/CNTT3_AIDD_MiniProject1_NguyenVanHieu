@@ -1,9 +1,10 @@
-﻿# Quy ước làm việc: Thư viện sách
+# Quy ước làm việc: Thư viện sách
 
 ## Lệnh
 - Chạy bộ test hợp đồng: `npm test`
 - Chạy thử ứng dụng trên bản sao dữ liệu: `node scripts/try.js books`
 - Chạy thử nhiều lệnh nối nhau trên cùng bản sao: `node scripts/try.js borrow S03 BD05 + books`
+- Tìm sách theo từ khóa không dấu: `node scripts/try.js search mang`
 
 ## Cấu trúc thư mục
 - `src/app.js`: điểm vào CLI (`run(params)`), xử lý các lệnh.
